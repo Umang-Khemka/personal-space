@@ -5,7 +5,8 @@ import mongoose, {
   type InferSchemaType,
 } from "mongoose";
 
-const entryTypes = [
+// Single source of truth on the server. Client copies: client/src/types/entry.ts, client/src/data/constants.ts
+export const ENTRY_TYPES = [
   "diary",
   "thought",
   "coding",
@@ -13,7 +14,7 @@ const entryTypes = [
   "other",
 ] as const;
 
-const moods = [
+export const MOODS = [
   "happy",
   "calm",
   "excited",
@@ -27,7 +28,7 @@ const moods = [
   "other",
 ] as const;
 
-const entryStatuses = ["draft", "complete"] as const;
+export const ENTRY_STATUSES = ["draft", "complete"] as const;
 
 const entrySchema = new Schema(
   {
@@ -52,7 +53,7 @@ const entrySchema = new Schema(
 
     type: {
       type: String,
-      enum: entryTypes,
+      enum: ENTRY_TYPES,
       default: "diary",
       required: true,
     },
@@ -64,7 +65,7 @@ const entrySchema = new Schema(
 
     mood: {
       type: String,
-      enum: moods,
+      enum: MOODS,
     },
 
     entryDate: {
@@ -80,7 +81,7 @@ const entrySchema = new Schema(
 
     status: {
       type: String,
-      enum: entryStatuses,
+      enum: ENTRY_STATUSES,
       default: "complete",
       required: true,
     },

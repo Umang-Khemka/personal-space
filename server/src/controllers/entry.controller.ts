@@ -1,22 +1,15 @@
 import type { Response, Request } from "express";
 import mongoose from "mongoose";
-import Entry from "../models/Entry.js";
+import Entry, { ENTRY_STATUSES, ENTRY_TYPES, MOODS } from "../models/Entry.js";
+import {
+  indexEntryInBackground,
+  removeEntryChunks,
+} from "../services/embedding.service.js";
 
-const entryTypes = ["diary", "thought", "coding", "memory", "other"];
-const moods = [
-  "happy",
-  "calm",
-  "excited",
-  "grateful",
-  "neutral",
-  "sad",
-  "anxious",
-  "stressed",
-  "tired",
-  "angry",
-  "other",
-];
-const entryStatuses = ["draft", "complete"];
+// Widened to string[] so .includes() accepts unchecked request input
+const entryTypes: readonly string[] = ENTRY_TYPES;
+const moods: readonly string[] = MOODS;
+const entryStatuses: readonly string[] = ENTRY_STATUSES;
 
 export const createEntry = async (
   req: Request,
@@ -110,6 +103,8 @@ export const createEntry = async (
       ...(status !== undefined && { status }),
     });
 
+    indexEntryInBackground(entry);
+
     res.status(201).json({
       message: "Entry created successfully",
       entry,
@@ -157,24 +152,8 @@ export const getEntries = async (req: Request, res: Response) => {
       user: req.userId,
     };
 
-    const validTypes = ["diary", "thought", "coding", "memory", "other"];
-
-    const validMoods = [
-      "happy",
-      "calm",
-      "excited",
-      "grateful",
-      "neutral",
-      "sad",
-      "anxious",
-      "stressed",
-      "tired",
-      "angry",
-      "other",
-    ];
-
     if (type) {
-      if (typeof type !== "string" || !validTypes.includes(type)) {
+      if (typeof type !== "string" || !entryTypes.includes(type)) {
         res.status(400).json({ message: "Invalid entry type" });
         return;
       }
@@ -183,7 +162,7 @@ export const getEntries = async (req: Request, res: Response) => {
     }
 
     if (mood) {
-      if (typeof mood !== "string" || !validMoods.includes(mood)) {
+      if (typeof mood !== "string" || !moods.includes(mood)) {
         res.status(400).json({ message: "Invalid mood" });
         return;
       }
@@ -455,6 +434,11 @@ export const updateEntry = async (
       return;
     }
 
+    // Favoriting doesn't change anything that's embedded, so skip the Voyage call
+    if (keys.some((key) => key !== "isFavorite")) {
+      indexEntryInBackground(entry);
+    }
+
     res.status(200).json({
       message: "Entry updated successfully",
       entry,
@@ -490,6 +474,8 @@ export const deleteEntry = async (
       res.status(404).json({ message: "Entry not found" });
       return;
     }
+
+    await removeEntryChunks(entry._id);
 
     res.status(200).json({ message: "Entry deleted successfully" });
   } catch (error: unknown) {
